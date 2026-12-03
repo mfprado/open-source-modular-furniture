@@ -257,7 +257,20 @@ change before we send it?"
 The pull request follows `.github/pull_request_template.md`. Every section is required;
 write "None" rather than deleting one.
 
-1. Push: `git push -u origin <branch>`.
+1. **One commit.** Before the first push, squash the branch into a single commit that
+   says what the whole pull request adds, so the owner reads one change, not the
+   working history:
+
+   ```sh
+   git fetch origin
+   git reset --soft "$(git merge-base origin/main HEAD)"
+   git commit -m "Add <piece> configurator"
+   ```
+
+   Check `git log --oneline origin/main..HEAD` shows exactly one line. Then push:
+   `git push -u origin <branch>`. (If the branch was already pushed, use
+   `git push --force-with-lease` after squashing, and only because the contributor asked
+   for it.)
 2. Write the description from the template, in plain language the owner can review
    quickly:
    - **What this adds**: two or three sentences a non-coder understands.

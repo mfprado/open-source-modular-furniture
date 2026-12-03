@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CLAMP, FOOT, LIGHT, SUPPORT, SUPPORT_SPACING } from './lamp.js';
+
+// Not "Cross clamp Ø6": the Rod shelf's clamps have that name and their own part box.
+const CLAMP_NAME = 'Cross clamp 6x6 mm';
 
 const chrome = new THREE.MeshPhysicalMaterial({ color: 0xe6e8eb, metalness: 1, roughness: 0.08 });
 const alu = new THREE.MeshPhysicalMaterial({ color: 0xcfd3d7, metalness: 0.85, roughness: 0.38 });
@@ -54,7 +58,19 @@ export function createViewer(container, { onPick } = {}) {
   new ResizeObserver(resize).observe(container);
   resize();
 
-  renderer.setAnimationLoop(() => {
+  // The lamp's light fades on and off (glow goes 0 to 1 and back in about half a second).
+  let glow = 0;
+  let glowTarget = 0;
+  let lastTime = performance.now();
+  const applyGlow = (v) => model.userData.glow?.(v);
+  renderer.setAnimationLoop((now = performance.now()) => {
+    const dt = Math.min(0.1, (now - lastTime) / 1000);
+    lastTime = now;
+    if (glow !== glowTarget) {
+      const step = dt / 0.5;
+      glow = glow < glowTarget ? Math.min(glowTarget, glow + step) : Math.max(glowTarget, glow - step);
+      applyGlow(glow);
+    }
     controls.update();
     renderer.render(scene, camera);
     placeDimLabels();
@@ -198,6 +214,7 @@ export function createViewer(container, { onPick } = {}) {
       // the PDF always gets the realistic render
       const was = look;
       if (was !== 'realistic') { look = 'realistic'; applyLook(); }
+      applyGlow(0); // the PDF shows the lamp with its light off
       renderer.render(scene, camera);
       // Flatten the transparent canvas onto white and downscale, so the PDF stays small.
       const src = renderer.domElement;
@@ -208,7 +225,11 @@ export function createViewer(container, { onPick } = {}) {
       ctx.fillRect(0, 0, out.width, out.height);
       ctx.drawImage(src, 0, 0, out.width, out.height);
       if (was !== 'realistic') { look = was; applyLook(); }
+      applyGlow(glow);
       return { url: out.toDataURL('image/jpeg', 0.88), w: out.width, h: out.height };
+    },
+    setLight(on) {
+      glowTarget = on ? 1 : 0;
     },
     setLook(name) {
       look = name;
@@ -225,6 +246,7 @@ export function createViewer(container, { onPick } = {}) {
       acrylic.color.set(design.input.color ?? '#202d6a');
       model = buildModel(design);
       scene.add(model);
+      applyGlow(glow);
       const { width: W, height: H, depth: D } = design.input;
       const size = Math.max(W, H);
       ground.scale.set(W * 3, D * 6, 1);
@@ -410,6 +432,7 @@ export function shelfRows(design) {
 function buildModel(design) {
   if (design.kind === 'desk') return buildDesk(design);
   if (design.kind === 'coffee') return buildCoffee(design);
+  if (design.kind === 'lamp') return buildLamp(design);
   const g = new THREE.Group();
   const { input, d, clampSpec, flange, xs, ys, postLength } = design;
   const { width: W, depth: D, thickness: t, finish = 'fluted' } = input;
@@ -535,6 +558,26 @@ export function renderParts(design) {
       foot: shot(levellingFoot(p)),
       tab: shot(mountingTab(p, 5, frame, p * 0.35), new THREE.Vector3(0.6, 0.9, 1.2)),
       hiddenConnector: shot(hiddenConnector(p, frame), new THREE.Vector3(0.8, 0.7, 1.2)),
+    };
+    pmrem.dispose();
+    r.dispose();
+    r.forceContextLoss();
+    return out;
+  }
+
+  if (design.kind === 'lamp') {
+    const { d } = design;
+    const lampRod = (dia) => {
+      const r = rod(dia, dia * 30);
+      r.rotation.z = Math.PI / 3;
+      return r;
+    };
+    const out = {
+      rod: shot(lampRod(d), new THREE.Vector3(0, 0.3, 1)),
+      clamp: shot(crossClamp(d, CLAMP)),
+      foot: shot(flangeFoot(d, FOOT)),
+      light: shot(lampLight(), new THREE.Vector3(0.6, 0.9, 1.2)),
+      support: shot(shaftSupport(), new THREE.Vector3(1, 0.9, 1.3)),
     };
     pmrem.dispose();
     r.dispose();
@@ -1200,6 +1243,168 @@ function buildCoffee(design) {
   pan.position.copy(at(W / 2, D / 2, fh + legLength + (midRail ? t : 0)));
   add(pan, `Stainless steel pan ${pw} × ${pd} mm`, [['Button head screw 1/4"-20 × 3/8"', parts.panScrews]]);
   return g;
+}
+
+// --- clamp lamp ---------------------------------------------------------------------
+
+// Origami paper: yellowish white with a soft sheen, thin and smooth (designer, 2026-12-03).
+const paper = new THREE.MeshStandardMaterial({ color: 0xf4ecd0, roughness: 0.5, side: THREE.DoubleSide });
+const seamDot = new THREE.MeshStandardMaterial({ color: 0x8f845f, roughness: 0.6 });
+const lightBody = new THREE.MeshStandardMaterial({ color: 0xf7f5ee, roughness: 0.5, emissive: 0xfff1c9, emissiveIntensity: 0.35 });
+
+// SK6 shaft support, drawn upside down: bore along z at the origin, flat base up. Block and
+// base plate are extruded along z; sizes are the estimates in SUPPORT.
+function shaftSupport() {
+  const g = new THREE.Group();
+  const { bore, axisHeight: h, across, along, plate } = SUPPORT;
+  const body = new THREE.Shape();
+  const bw = across / 2 - 8; // the block under the base plate is narrower than the plate
+  body.moveTo(-bw, -h / 2).lineTo(bw, -h / 2).lineTo(bw, h - plate).lineTo(-bw, h - plate).closePath();
+  body.holes.push(circlePath(0, 0, bore / 2));
+  const block = mesh(new THREE.ExtrudeGeometry(body, { depth: along, bevelEnabled: false, curveSegments: 24 }), alu);
+  block.position.z = -along / 2;
+  g.add(block);
+  const base = mesh(new THREE.BoxGeometry(across, plate, along), alu);
+  base.position.y = h - plate / 2;
+  g.add(base);
+  // the pinch screw, in the side of the block
+  const screw = socketScrew(5, 1);
+  screw.rotation.z = Math.PI / 2;
+  screw.position.set(bw + 0.5, h / 2 - 4, 0);
+  g.add(screw);
+  return g;
+}
+
+// The rechargeable light: a flat white round disc.
+function lampLight(mat = lightBody) {
+  return mesh(new THREE.CylinderGeometry(LIGHT.diameter / 2, LIGHT.diameter / 2, LIGHT.thickness, 48), mat);
+}
+
+function buildLamp(design) {
+  const g = new THREE.Group();
+  const { input, d, sec, reach, shade, legLength, railW, railD, diagLength, diagTilt } = design;
+  const W = Number(input.width);
+  const D = Number(input.depth);
+  const H = Number(input.height);
+  const L = Number(input.legHeight);
+  let tag = '';
+  const add = (o, part) => {
+    o.userData = { tag, part, hw: [] };
+    g.add(o);
+    return o;
+  };
+
+  // Legs stand in a foot at each corner; the lamp's height is measured to the top frame's
+  // width rails.
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (const [sx, sz] of corners) {
+    tag = 'legs';
+    add(rod(d, legLength), `Leg Ø${d} × ${legLength} mm`).position.set(sx * W / 2, legLength / 2, sz * D / 2);
+    tag = 'feet';
+    add(flangeFoot(d, FOOT), 'Foot').position.set(sx * W / 2, 0, sz * D / 2);
+  }
+
+  // A frame: a depth rail on a clamp at leg height `yd`, a width rail on a clamp one clamp
+  // higher, at every corner. Rails sit outside the legs, `reach` from their axes.
+  const frame = (yd, name) => {
+    tag = name;
+    for (const [sx, sz] of corners) {
+      const cd = add(crossClamp(d, CLAMP), CLAMP_NAME);
+      cd.position.set(sx * W / 2, yd, sz * D / 2);
+      cd.rotation.y = sx > 0 ? 0 : Math.PI;
+      const cw = add(crossClamp(d, CLAMP), CLAMP_NAME);
+      cw.position.set(sx * W / 2, yd + sec, sz * D / 2);
+      cw.rotation.y = sz > 0 ? -Math.PI / 2 : Math.PI / 2;
+    }
+    for (const sx of [-1, 1]) {
+      const rail = add(rod(d, railD), `Depth rail Ø${d} × ${railD} mm`);
+      rail.rotation.x = Math.PI / 2;
+      rail.position.set(sx * (W / 2 + reach), yd, 0);
+    }
+    for (const sz of [-1, 1]) {
+      const rail = add(rod(d, railW), `Width rail Ø${d} × ${railW} mm`);
+      rail.rotation.z = Math.PI / 2;
+      rail.position.set(0, yd + sec, sz * (D / 2 + reach));
+    }
+  };
+
+  frame(L, 'bottom');
+
+  // One diagonal rod from the back left leg to the front right leg, a clamp on each (one
+  // clamp height above the bottom frame's upper rails, so the rod lies over the horizontal rods), with the light resting on it. The clamps hold
+  // the rod `reach` from the legs, on opposite sides, so it crosses the lamp centre. The clamps' tops stop
+  // just under the paper's lower edge, so the paper needs no notch.
+  tag = 'cross';
+  const yRod = L + 2 * sec;
+  // The clamps sit on opposite sides of their legs (the second one inverted), so the rod
+  // crosses the lamp's centre, tilted by diagTilt off the diagonal.
+  const theta = Math.atan2(W, D) + diagTilt;
+  const u = new THREE.Vector3(Math.sin(theta), 0, Math.cos(theta)); // along the rod
+  const diag = add(rod(d, diagLength), `Diagonal rod Ø${d} × ${diagLength} mm`);
+  diag.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), u);
+  diag.position.set(0, yRod, 0);
+  for (const s of [-1, 1]) {
+    const c = add(crossClamp(d, CLAMP), CLAMP_NAME);
+    c.rotation.y = theta + (s === 1 ? 0 : Math.PI); // local z along the rod, local x to the rod
+    c.position.set(s * W / 2, yRod, s * D / 2);
+  }
+  // two shaft supports upside down on the rod, side by side along it, and the light glued on
+  // top of their flat bases
+  tag = 'supports';
+  for (const s of [-1, 1]) {
+    const sup = add(shaftSupport(), 'Shaft support SK6');
+    sup.rotation.y = theta; // bore along the rod
+    sup.position.set(s * u.x * SUPPORT_SPACING / 2, yRod, s * u.z * SUPPORT_SPACING / 2);
+  }
+  tag = 'light';
+  // own materials, so the light can glow without changing the shared ones
+  const lightMat = lightBody.clone();
+  const paperMat = paper.clone();
+  const light = add(lampLight(lightMat), `Rechargeable touch light Ø${LIGHT.diameter} mm`);
+  light.position.set(0, yRod + SUPPORT.axisHeight + LIGHT.thickness / 2, 0);
+
+  // The paper: one sheet wrapped round the four legs, outside them and touching, glued at a
+  // seam. Drawn as a thin rectangular tube (square corners).
+  tag = 'shade';
+  const r = d / 2;
+  const tube = new THREE.Shape();
+  tube.moveTo(-W / 2 - r - 0.6, -D / 2 - r - 0.6).lineTo(W / 2 + r + 0.6, -D / 2 - r - 0.6).lineTo(W / 2 + r + 0.6, D / 2 + r + 0.6).lineTo(-W / 2 - r - 0.6, D / 2 + r + 0.6).closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-W / 2 - r, -D / 2 - r).lineTo(-W / 2 - r, D / 2 + r).lineTo(W / 2 + r, D / 2 + r).lineTo(W / 2 + r, -D / 2 - r).closePath();
+  tube.holes.push(hole);
+  const sheetMesh = add(mesh(extrudeUp(tube, shade, 0), paperMat), `Paper shade ${design.parts.paper.length} × ${shade} mm`);
+  sheetMesh.position.set(0, L + design.paperLift, 0);
+  // The glued seam: a vertical dotted line down the middle of the front face, every 12 mm.
+  const faceZ = D / 2 + r + 0.6;
+  const dotGeo = new THREE.CylinderGeometry(1.5, 1.5, 0.4, 12);
+  for (let y = 6; y <= shade - 6; y += 12) {
+    const dot = mesh(dotGeo, seamDot);
+    dot.rotation.x = Math.PI / 2; // flat face towards the viewer
+    dot.position.set(0, y, faceZ + 0.2);
+    sheetMesh.add(dot);
+  }
+
+  frame(H - sec, 'top');
+
+  // Switching the light on: the disc glows, a warm point light shines up inside the shade and
+  // the paper glows with it. glow runs from 0 (off) to 1 (on).
+  const bulb = new THREE.PointLight(0xffd9a0, 0, 0, 0);
+  bulb.position.set(0, light.position.y + LIGHT.thickness, 0);
+  g.add(bulb);
+  g.userData.glow = (v) => {
+    lightMat.emissiveIntensity = 0.1 + 1.4 * v;
+    paperMat.emissive.set(0xffc866);
+    paperMat.emissiveIntensity = 0.55 * v;
+    bulb.intensity = 2.2 * v;
+  };
+  g.userData.glow(0);
+
+  return g;
+}
+
+// Which model tags are new in each written lamp step (parallel to lampSteps).
+export function lampStepTags() {
+  return [['legs'], ['feet'], ['bottom'], ['cross', 'supports'], ['light'], ['top'], ['shade'], []];
 }
 
 // Which model tags are new in each written coffee table step (parallel to coffeeSteps).

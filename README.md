@@ -130,6 +130,24 @@ Design brief: [docs/designs/coffee-table.md](docs/designs/coffee-table.md).
   rests on it, 1/16" above the top rails.
 - Warns when the table is taller than 1.5 × its narrower side.
 
+### Clamp lamp
+
+Design brief: [docs/designs/clamp-lamp.md](docs/designs/clamp-lamp.md). Idea: #2.
+
+- Four Ø6 rod legs on feet, with a square frame of four rails near the bottom and another at
+  the top. Every rail end is clamped to a leg with a 90° cross clamp: 8 per frame.
+- At each corner the width rail sits one clamp above the depth rail. Rails sit outside the
+  legs.
+- The shade is one sheet of paper or paper board wrapped round the four legs, outside them and
+  touching, pulled tight and glued at one seam (a 10 mm overlap). Its edges stop 15 mm
+  clear of the horizontal rods, top and bottom, so it touches none of them.
+- One diagonal rod joins two opposite legs inside the bottom frame, a clamp on each, above the bottom rails (18
+  clamps in all). Two SK6 shaft supports (sourcing map, 6 mm bore) slide onto it upside down, 50
+  mm apart, and the rechargeable light is glued on top of their flat bases, shining up into the
+  shade.
+- The paper height and the leg height are separate settings; the whole lamp height follows: leg height plus paper height plus 60 mm (2 × the paper's 15 mm clear gap from the rods and the clamp's height). A Light on / off switch above the 3D view fades the light on and off, with the paper glowing warm (the PDF always shows it off). The paper starts below the underside of the light, so the light stays hidden from the side. The rail overhang past the clamps and the legs' stick-out above the top frame are settings too; the paper's clear gap from the rods is fixed at 15 mm.
+- Warns when the shade is shorter than the 100 mm light.
+
 ## Run
 
 No build step. Serve the folder and open it:
@@ -155,6 +173,11 @@ Tests: `node --test`
 - Coffee table: the height the levelling mount adds (taken as 1", like the desk), the
   largest pan the sheet metal shop can bend, and the drop-in T-nut listing (McMaster
   6000N501, page not read). There is no pan flex warning yet; see the design brief.
+
+- Clamp lamp: the cross clamp (Generic 6x6, Amazon UK B0HFZRMNVT) has no body size on its
+  listing, so the model borrows the Rod shelf's estimate for a Ø6 clamp. The feet are not
+  chosen (drawn as the Rod shelf's Ø6 flange coupling). The 10 mm rail overhang and 20 mm
+  leg stick-out come from the designer's photo. The SK6 supports' listing gives only the 6 mm bore, the Ø5.5 mounting hole and the 20 mm hole centre height; the base size in the model (32 × 21 × 6 mm) is an estimate, and so is the 50 mm gap between the two. The light is drawn as a Ø100 mm round disc (the listing's 10 cm width read as the diameter; to measure). Its battery and run time are not on its listing. The 10 mm glued overlap of the paper is a guess. The ranges and the 100 mm default leg height were proposed, not measured.
 
 ## Support
 
