@@ -1,8 +1,9 @@
 import { computeDesign, assemblySteps, cutMyOrder, shelfKeys, DEFAULTS, SHEET_MATERIALS } from './calc.js';
 import { computeDesk, deskRows, deskSteps, deskKeys, DESK_DEFAULTS } from './desk.js';
 import { computeCoffee, coffeeRows, coffeeSteps, coffeeKeys, COFFEE_DEFAULTS } from './coffee.js';
+import { computeLamp, lampRows, lampSteps, lampKeys, LAMP_DEFAULTS } from './lamp.js';
 import { partInfo } from './partinfo.js';
-import { createViewer, renderParts, renderSteps, shelfStepTags, deskStepTags, coffeeStepTags } from './scene.js';
+import { createViewer, renderParts, renderSteps, shelfStepTags, deskStepTags, coffeeStepTags, lampStepTags } from './scene.js';
 import { downloadSpec } from './pdf.js';
 import { IDEAS, ideaCard, ideaTeaser, loadPeople } from './ideas.js';
 import { HOME_PAGE, IDEAS_PAGE, findPiece, navHtml, pieceCardsHtml } from './catalog.js';
@@ -94,6 +95,18 @@ const TABS = {
     summary: (d) =>
       `1" 10-series profile · legs ${d.legLength} mm · ${d.totalHeight} mm tall with feet · pan ${d.parts.pan.width} × ${d.parts.pan.depth} mm${d.midRail ? ' · middle rail' : ''}`,
     total: (d) => `${(d.parts.profileTotal / 1000).toFixed(2)} m of 1" 10-series profile in total`,
+  },
+  lamp: {
+    form: $('lampConfig'),
+    defaults: LAMP_DEFAULTS,
+    strings: [],
+    compute: computeLamp,
+    rows: lampRows,
+    steps: lampSteps,
+    keys: lampKeys,
+    summary: (d) =>
+      `Ø${d.d} mm rods · legs ${d.input.legHeight} mm · shade ${d.input.width} × ${d.input.depth} × ${d.shade} mm · ${d.parts.clamps} cross clamps`,
+    total: (d) => `${(d.parts.rodTotal / 1000).toFixed(2)} m of Ø${d.d} mm rod in total`,
   },
 };
 
@@ -344,6 +357,15 @@ document.querySelectorAll('[data-look]').forEach((b) => b.addEventListener('clic
   document.querySelectorAll('[data-look]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
 }));
 
+// The lamp's light: a switch that fades it on and off in the 3D view.
+const lightSwitch = $('lightSwitch');
+lightSwitch.addEventListener('click', () => {
+  const on = lightSwitch.getAttribute('aria-pressed') !== 'true';
+  lightSwitch.setAttribute('aria-pressed', String(on));
+  lightSwitch.textContent = on ? 'Light on' : 'Light off';
+  viewer.setLight(on);
+});
+
 // Your build: Parts / Cut list / Steps
 function selectBuildTab(name) {
   document.querySelectorAll('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.id === `tab-${name}`)));
@@ -388,7 +410,7 @@ function buildPdf() {
   if (tab === 'shelf') {
     downloadSpec(current, t.rows(current), t.steps(current), viewer.snapshot(), cutMyText(cutMyOrder(current)), renderParts(current), null, renderSteps(current, shelfStepTags(current)));
   } else {
-    const tags = tab === 'coffee' ? coffeeStepTags(current) : deskStepTags(current);
+    const tags = tab === 'coffee' ? coffeeStepTags(current) : tab === 'lamp' ? lampStepTags(current) : deskStepTags(current);
     downloadSpec(current, t.rows(current), t.steps(current), viewer.snapshot(), null, renderParts(current), t.summary(current), renderSteps(current, tags));
   }
 }

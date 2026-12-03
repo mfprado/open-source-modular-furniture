@@ -34,6 +34,17 @@ export const CATALOG = [
       render: 'assets/renders/coffee-table.jpg',
     }],
   },
+  {
+    id: 'lighting',
+    label: 'Lighting',
+    pieces: [{
+      id: 'lamp',
+      label: 'Clamp lamp',
+      blurb: 'Ø6 rods, clamps, paper shade',
+      about: 'A square paper shade held between two clamped Ø6 rod frames, on rod legs, with a rechargeable light on a diagonal rod.',
+      render: 'assets/renders/clamp-lamp.jpg',
+    }],
+  },
 ];
 
 // The ideas board and the home page are pages of their own, outside the groups.

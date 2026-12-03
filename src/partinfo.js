@@ -7,6 +7,15 @@ const amazon = (q) => `https://www.amazon.co.uk/s?k=${encodeURIComponent(q)}&i=d
 const series = (n) => n.match(/\d{4}/)?.[0] ?? '';
 
 const PARTS = [
+  // clamp lamp: listed first; names start with Ø6 or 6x6 so the Rod shelf's parts don't match
+  { match: /^Leg Ø6/, title: (n) => n, shot: 'rod', search: () => 'chrome optical shaft 6 mm', text: 'Ø6 mm rod standing in a foot, with a cross clamp for each of the two rails at its corner. It sticks up a little past the top frame.' },
+  { match: /^(Width|Depth) rail Ø6/, title: (n) => n, shot: 'rod', search: () => 'chrome optical shaft 6 mm', text: 'Ø6 mm rod held by a cross clamp at each end. Width rails run left to right, depth rails front to back; each sticks out a little past its clamps.' },
+  { match: /^Diagonal rod Ø6/, title: (n) => n, shot: 'rod', search: () => 'chrome optical shaft 6 mm', text: 'Ø6 mm rod inside the bottom frame from one corner leg to the opposite one, held by a cross clamp on each, one clamp height above the frame’s upper rails, so it lies over the horizontal rods. The light rests on it and shines up inside the shade.' },
+  { match: /^Cross clamp 6x6/, title: () => 'Cross clamp, 6x6 mm', shot: 'clamp', search: () => '6mm aluminum shaft cross clamp 90 degree rod connector', text: 'Aluminium block with two Ø6 bores at 90°, each with a socket screw. Generic listing on Amazon UK (B0HFZRMNVT), size 6x6 MM single screw. Its body size is not on the listing, so the model uses an estimate.' },
+  { match: /^Shaft support SK6/, title: () => 'Shaft support SK6', shot: 'support', search: () => 'SK6 shaft support 6mm sourcing map', text: 'Aluminium block with a 6 mm bore and a pinch screw, mounting hole Ø5.5, hole centre height 20 mm. Two go on the diagonal rod upside down; their flat bases make the platform the light is glued to. Base size is an estimate until measured.' },
+  { match: /^Foot$/, title: () => 'Foot', shot: 'foot', search: () => 'flange coupling 6 mm', text: 'Round foot that a leg stands in. Not chosen yet: drawn as a Ø6 flange coupling, the one the Rod shelf uses.' },
+  { match: /^Paper shade/, title: (n) => n, text: 'One sheet of origami paper (or paper board), wrapped round the four legs, outside them and touching, pulled tight so it is stretched from leg to leg, and glued at one seam. Its edges stop 15 mm clear of the horizontal rods, top and bottom, so it touches none of them. The dotted line on the front face marks the glued seam.' },
+  { match: /^Rechargeable touch light/, title: () => 'Rechargeable touch light', shot: 'light', search: () => 'Lumoia rechargeable night light magnetic touch', text: 'Lumoia magnetic LED night light, a round disc, Ø100 × 10 mm. Touch to switch on and dim, 3 colour modes, USB charging. It is glued on the two shaft supports (upside down on the diagonal rod at the bottom) and shines up into the shade.' },
   // coffee table (CPlot): listed first so its 1" parts don't fall into the desk's entries
   {
     match: /^(Leg|Top rail|Bottom rail|Middle rail) 1" 10-series/,
